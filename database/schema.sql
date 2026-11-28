@@ -147,4 +147,22 @@ INSERT INTO categorias (nombre) VALUES
     ('Comida Corrida'),
     ('Bebidas')
 ON CONFLICT (nombre) DO NOTHING;
+-- ============================================================================
+-- 9. Procedures
+-- ============================================================================
+CREATE OR REPLACE PROCEDURE actualizar_estado_pedido(
+    p_folio VARCHAR(30),
+    p_nuevo_estado VARCHAR(30)
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE pedidos
+    SET estado = p_nuevo_estado
+    WHERE folio = p_folio;
 
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'No existe un pedido con el folio %', p_folio;
+    END IF;
+END;
+$$;
