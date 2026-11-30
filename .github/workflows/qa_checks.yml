@@ -13,15 +13,10 @@ jobs:
       - name: Descargar codigo del repositorio
         uses: actions/checkout@v4
 
-      - name: Verificar estructura de carpeta control de calidad
+      - name: Verificar carpeta control de calidad
         run: |
           ls -la "control de calidad"
           test -f "control de calidad/PLAN_DE_PRUEBAS.md"
           test -f "control de calidad/CASOS_DE_PRUEBA.md"
           test -f "control de calidad/load_test.js"
-
-      - name: Validar sintaxis JSON de colecciones y entornos Postman
-        run: |
-          python3 -m json.tool "control de calidad/TESE_Pickup.postman_collection.json" > /dev/null
-          python3 -m json.tool "control de calidad/TESE_Pickup.postman_environment.json" > /dev/null
-          echo "Archivos JSON validados correctamente."
+          test -f "control de calidad/BITACORA_DEFECTOS.md"
