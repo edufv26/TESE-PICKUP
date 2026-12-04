@@ -29,7 +29,8 @@ class WebSocketService {
   void conectar({String? url, String? token}) {
     desconectar();
 
-    final baseUrl = (url == null || url.trim().isEmpty) ? defaultAwsWsUrl : url.trim();
+    final baseUrl =
+        (url == null || url.trim().isEmpty) ? defaultAwsWsUrl : url.trim();
     final uri = Uri.parse(baseUrl);
     final uriFinal = (token != null && token.isNotEmpty)
         ? uri.replace(queryParameters: {...uri.queryParameters, 'token': token})
@@ -111,4 +112,4 @@ class WebSocketService {
     _estadoController.close();
   }
 }
-//feat(websockets): actualizar WebSocketService para AWS y eventos JSON
+//corregido
