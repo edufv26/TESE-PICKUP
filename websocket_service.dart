@@ -6,7 +6,7 @@ class WebSocketService {
   WebSocketChannel? _channel;
   StreamSubscription? _subscription;
 
-  // URL por defecto de AWS API Gateway (wss://). Se puede sobrescribir al llamar conectar(url: ...).
+  // URL por defecto de AWS API Gateway (wss://). Se puede cambiar al llamar conectar().
   static const String defaultAwsWsUrl =
       'wss://tu-api-id.execute-api.us-east-1.amazonaws.com/production';
 
@@ -16,16 +16,11 @@ class WebSocketService {
   final StreamController<String> _estadoController =
       StreamController<String>.broadcast();
 
-  /// Escucha mensajes JSON ya parseados en tiempo real desde la UI o el controlador del pedido.
   Stream> get mensajesStream => _mensajesController.stream;
-
-  /// Escucha cambios del estado de conexión ($connect / conectado / $disconnect / error).
   Stream<String> get estadoStream => _estadoController.stream;
 
   bool get estaConectado => _channel != null;
 
-  /// Conecta a AWS (`wss://`) o al servidor local (por ejemplo `ws://192.168.1.50:8080/ws`)
-  /// y adjunta opcionalmente un token de autenticación en la query string.
   void conectar({String? url, String? token}) {
     desconectar();
 
@@ -71,7 +66,6 @@ class WebSocketService {
     }
   }
 
-  /// Envía un JSON crudo por el canal WebSocket.
   void enviarMensaje(String mensajeJson) {
     if (_channel != null) {
       _channel!.sink.add(mensajeJson);
@@ -80,7 +74,6 @@ class WebSocketService {
     }
   }
 
-  /// Envía un evento estructurado con `action` para enrutamiento en API Gateway (`$request.body.action`).
   void enviarEvento({
     required String action,
     Map<String, dynamic> datos = const {},
@@ -93,7 +86,6 @@ class WebSocketService {
     enviarMensaje(payload);
   }
 
-  /// Cierra la suscripción y el socket de forma segura (dispara `$disconnect` en AWS).
   void desconectar() {
     _subscription?.cancel();
     _subscription = null;
@@ -112,4 +104,3 @@ class WebSocketService {
     _estadoController.close();
   }
 }
-//corregido
