@@ -1,12 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:web_socket_channel/web_socket_channel.dart';
+import 'dart:io';
 
 class WebSocketService {
-  WebSocketChannel? _channel;
+  WebSocket? _socket;
   StreamSubscription? _subscription;
+  Timer? _reconnectTimer;
 
-  // URL por defecto de AWS API Gateway (wss://). Se puede cambiar al llamar conectar().
+  bool _cierreManual = false;
+  bool _reconectarAutomaticamente = false;
+  String? _ultimaUrl;
+  String? _ultimoToken;
+
   static const String defaultAwsWsUrl =
       'wss://tu-api-id.execute-api.us-east-1.amazonaws.com/production';
 
@@ -19,25 +24,38 @@ class WebSocketService {
   Stream> get mensajesStream => _mensajesController.stream;
   Stream<String> get estadoStream => _estadoController.stream;
 
-  bool get estaConectado => _channel != null;
+  bool get estaConectado => _socket != null;
 
-  void conectar({String? url, String? token}) {
-    desconectar();
+  /// Conecta a AWS (`wss://`) o al servidor local (`ws://IP:PUERTO/ruta`).
+  /// Usa [autoReconnect: true] si quieres que reintente solo ante cortes de red.
+  Future<void> conectar({
+    String? url,
+    String? token,
+    bool autoReconnect = false,
+  }) async {
+    _cierreManual = false;
+    _reconectarAutomaticamente = autoReconnect;
+    _reconnectTimer?.cancel();
 
     final baseUrl =
         (url == null || url.trim().isEmpty) ? defaultAwsWsUrl : url.trim();
+    _ultimaUrl = baseUrl;
+    _ultimoToken = token;
+
+    await _cerrarSocketActual(emitirEstado: false);
+
     final uri = Uri.parse(baseUrl);
     final uriFinal = (token != null && token.isNotEmpty)
         ? uri.replace(queryParameters: {...uri.queryParameters, 'token': token})
         : uri;
 
-    _estadoController.add('Conectando ($uriFinal)...');
+    _estadoController.add('Conectando a $uriFinal...');
 
     try {
-      _channel = WebSocketChannel.connect(uriFinal);
+      _socket = await WebSocket.connect(uriFinal.toString());
       _estadoController.add('Conectado en tiempo real');
 
-      _subscription = _channel!.stream.listen(
+      _subscription = _socket!.listen(
         (rawMessage) {
           final text = rawMessage.toString();
           try {
@@ -53,27 +71,51 @@ class WebSocketService {
         },
         onError: (error) {
           _estadoController.add('Error en WebSocket: $error');
-          _limpiarCanal();
+          _socket = null;
+          _programarReconexion();
         },
         onDone: () {
-          _estadoController.add('Conexión cerrada');
-          _limpiarCanal();
+          _socket = null;
+          if (_cierreManual) {
+            _estadoController.add('Desconectado');
+          } else {
+            _estadoController.add('Conexión cerrada por el servidor');
+            _programarReconexion();
+          }
         },
       );
     } catch (e) {
-      _estadoController.add('Excepción al conectar: $e');
-      _limpiarCanal();
+      _estadoController.add('Error al conectar: $e');
+      _socket = null;
+      _programarReconexion();
     }
   }
 
+  void _programarReconexion() {
+    if (_cierreManual || !_reconectarAutomaticamente) return;
+    _reconnectTimer?.cancel();
+    _estadoController.add('Reintentando conexión en 3 segundos...');
+    _reconnectTimer = Timer(const Duration(seconds: 3), () {
+      if (!_cierreManual && _reconectarAutomaticamente) {
+        conectar(
+          url: _ultimaUrl,
+          token: _ultimoToken,
+          autoReconnect: true,
+        );
+      }
+    });
+  }
+
+  /// Envía un JSON crudo por el socket abierto.
   void enviarMensaje(String mensajeJson) {
-    if (_channel != null) {
-      _channel!.sink.add(mensajeJson);
+    if (_socket != null) {
+      _socket!.add(mensajeJson);
     } else {
-      _estadoController.add('Sin conexión activa para enviar mensaje');
+      _estadoController.add('No hay conexión activa para enviar mensaje');
     }
   }
 
+  /// Envía un evento con `action` (compatible con `$request.body.action` en AWS API Gateway).
   void enviarEvento({
     required String action,
     Map<String, dynamic> datos = const {},
@@ -86,21 +128,43 @@ class WebSocketService {
     enviarMensaje(payload);
   }
 
-  void desconectar() {
-    _subscription?.cancel();
+  /// Atajo para actualizar el estado de un pedido en tiempo real.
+  void actualizarEstadoPedido({
+    required String pedidoId,
+    required String estado,
+    String action = 'actualizarEstado',
+  }) {
+    enviarEvento(
+      action: action,
+      datos: {
+        'pedidoId': pedidoId,
+        'estado': estado,
+      },
+    );
+  }
+
+  /// Cierra la conexión de forma intencional (no dispara reconexión automática).
+  Future<void> desconectar() async {
+    _cierreManual = true;
+    _reconnectTimer?.cancel();
+    await _cerrarSocketActual(emitirEstado: true);
+  }
+
+  Future<void> _cerrarSocketActual({required bool emitirEstado}) async {
+    await _subscription?.cancel();
     _subscription = null;
-    _channel?.sink.close();
-    _limpiarCanal();
-    _estadoController.add('Desconectado');
+    try {
+      await _socket?.close();
+    } catch (_) {}
+    _socket = null;
+    if (emitirEstado) {
+      _estadoController.add('Desconectado');
+    }
   }
 
-  void _limpiarCanal() {
-    _channel = null;
+  Future<void> dispose() async {
+    await desconectar();
+    await _mensajesController.close();
+    await _estadoController.close();
   }
-
-  void dispose() {
-    desconectar();
-    _mensajesController.close();
-    _estadoController.close();
-  }
-}
+} //nuevo
