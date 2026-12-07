@@ -1,0 +1,15 @@
+{
+  "info": {
+    "name": "TESE Pickup QA",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Consultar menu",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/productos?cafeteria_id=1"
+      }
+    }
+  ]
+}
