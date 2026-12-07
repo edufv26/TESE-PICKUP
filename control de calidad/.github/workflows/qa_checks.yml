@@ -11,7 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Verificar archivos de control de calidad
+
+      - name: Verificar archivos de control de calidad y pruebas Dart
         run: |
           test -f "control de calidad/README.md"
           test -f "control de calidad/PLAN_DE_PRUEBAS.md"
@@ -19,7 +20,13 @@ jobs:
           test -f "control de calidad/VALIDACION_WEBSOCKETS.md"
           test -f "control de calidad/load_test.js"
           test -f "control de calidad/BITACORA_DEFECTOS.md"
+          test -f "control de calidad/flutter_tests/pickup_logic_test.dart"
+          test -f "control de calidad/flutter_tests/kds_y_carrito_widget_test.dart"
+
       - name: Validar sintaxis JSON
         run: |
           python3 -m json.tool "control de calidad/TESE_Pickup.postman_collection.json" > /dev/null
           python3 -m json.tool "control de calidad/TESE_Pickup.postman_environment.json" > /dev/null
+
+      - name: Ejecutar validador de contratos Pickup y WebSockets
+        run: node "control de calidad/qa_contract_validator.js"
