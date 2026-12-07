@@ -1,0 +1,25 @@
+name: QA Checks
+
+on:
+  push:
+    branches: [ "Dev-G", "main", "principal" ]
+  pull_request:
+    branches: [ "main", "principal" ]
+
+jobs:
+  qa-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar archivos de control de calidad
+        run: |
+          test -f "control de calidad/README.md"
+          test -f "control de calidad/PLAN_DE_PRUEBAS.md"
+          test -f "control de calidad/CASOS_DE_PRUEBA.md"
+          test -f "control de calidad/VALIDACION_WEBSOCKETS.md"
+          test -f "control de calidad/load_test.js"
+          test -f "control de calidad/BITACORA_DEFECTOS.md"
+      - name: Validar sintaxis JSON
+        run: |
+          python3 -m json.tool "control de calidad/TESE_Pickup.postman_collection.json" > /dev/null
+          python3 -m json.tool "control de calidad/TESE_Pickup.postman_environment.json" > /dev/null
